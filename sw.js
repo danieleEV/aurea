@@ -1,7 +1,7 @@
 /* Aurea — service worker.
    Pagina (navigazioni): rete prima, cache solo come riserva → gli aggiornamenti
    arrivano subito. Risorse statiche: cache-first per l'uso offline. */
-const VERSION = "aurea-v7";
+const VERSION = "aurea-v8";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
                 "./icon-192.png", "./icon-512.png"];
 
