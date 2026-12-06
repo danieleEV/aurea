@@ -28,6 +28,7 @@ Pannello **Regola**: ogni manopola aggiorna il disegno in tempo reale, e il link
 - **PNG** — esporta il disegno in alta risoluzione
 - **Stampa** — apre il dialogo di stampa (anche "Salva come PDF")
 - **⚙︎ Parametri** — pannello con: settori, bande, ripetizioni, pieni, specchio, merletto, intreccio, raggi, cornice, tratto, stile dei motivi e palette
+- **Colori** — rileva sfondo e inchiostri realmente usati nel disegno e mostra un color picker per ciascuno; **Cambia colori** (anche `C`) propone una variante armoniosa con contrasto garantito
 - **Link** — URL condivisibile che riapre esattamente lo stesso disegno (seme e parametri nell'URL)
 - Installabile come app, con service worker per l'uso offline
 
