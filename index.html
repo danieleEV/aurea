@@ -176,7 +176,14 @@ function drawMotif(ctx, type, w, h, o) {
   ctx.strokeStyle = ink;
   ctx.fillStyle = ink;
   ctx.lineWidth = lw;
-  const paint = () => (solid ? ctx.fill() : ctx.stroke());
+  const paint = () => {
+    if (!solid) { ctx.stroke(); return; }
+    ctx.fill();
+    const old = ctx.lineWidth;
+    ctx.lineWidth = Math.max(0.6, lw * 0.5);
+    ctx.stroke();
+    ctx.lineWidth = old;
+  };
   const r1 = Math.max(0.8, Math.min(w * 0.8, h * 0.3));
 
   switch (type) {
@@ -618,7 +625,7 @@ function drawMandala(ctx, W, H, opts) {
   const R = Math.min(W, H) * 0.46;
   const seg = Math.max(4, Math.min(36, Math.round(opts.segments || 12)));
   const density = opts.density == null ? 0.6 : Math.max(0, Math.min(1, opts.density));
-  const lw = lineart ? Math.max(2, 2.2 * scale) : Math.max(0.85, 1.35 * scale);
+  const lw = lineart ? Math.max(2, 2.2 * scale) : Math.max(0.95, 1.5 * scale);
 
   ctx.save();
   ctx.fillStyle = bg;
@@ -727,7 +734,7 @@ function drawMandala(ctx, W, H, opts) {
     const type = pick(rng, MOTIF_POOL);
     const spread = rnd(rng, 0.36, 0.62);
     const w = (Math.PI * 2 * b.r0 / n) * spread;
-    const fill = !lineart && chance(rng, 0.5);
+    const fill = !lineart && chance(rng, 0.55);
     const mirror = chance(rng, 0.5);
     const twoInk = inks.length > 1 && chance(rng, 0.3);
     const stagger = chance(rng, 0.35) ? Math.PI / n : 0;
