@@ -34,11 +34,11 @@
   html,body{height:100%}
   body{margin:0;background:var(--bg);color:var(--txt);overflow:hidden;
        font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-  #stage{position:fixed;inset:0;display:grid;place-items:center;touch-action:none}
+  #stage{position:fixed;inset:0;display:grid;place-items:center;touch-action:none;z-index:1}
   canvas{display:block;max-width:100%;max-height:100%;
          box-shadow:0 20px 60px rgba(0,0,0,.55);border-radius:10px;background:#fff}
   header{position:fixed;top:0;left:0;right:0;padding:14px 18px;display:flex;
-         align-items:center;gap:9px;pointer-events:none;z-index:3}
+         align-items:center;gap:9px;pointer-events:none;z-index:8}
   .dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2))}
   .brand{font-weight:700;letter-spacing:-.02em;font-size:15px}
   .brand small{color:var(--dim);font-weight:400;letter-spacing:0}
@@ -46,7 +46,7 @@
         color:var(--dim);font-size:12px;text-align:center;z-index:3;
         transition:opacity .4s;pointer-events:none;max-width:88vw}
   .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));
-       display:flex;gap:8px;justify-content:center;flex-wrap:wrap;z-index:4;
+       display:flex;gap:8px;justify-content:center;flex-wrap:wrap;z-index:7;
        background:linear-gradient(to top,rgba(11,13,16,.96) 60%,rgba(11,13,16,0))}
   button{border:1px solid var(--line);background:var(--panel);color:var(--txt);
          padding:11px 15px;border-radius:12px;font-size:14px;font-weight:600;
@@ -57,7 +57,39 @@
   button.on{border-color:var(--acc2);color:var(--acc2)}
   .sep{width:1px;background:var(--line);margin:2px 4px}
   @media (max-width:430px){ button{padding:10px 12px;font-size:13px} .sep{display:none} }
-  @media print{ body{overflow:visible;background:#fff} header,#hint,.bar{display:none}
+
+  /* pannello parametri */
+  #sheet{position:fixed;left:0;right:0;bottom:var(--barh,86px);display:flex;justify-content:center;
+         z-index:6;pointer-events:none}
+  .sheet-inner{pointer-events:auto;width:min(600px,100%);max-height:min(58vh,520px);
+        overflow:auto;overscroll-behavior:contain;
+        background:rgba(17,21,26,.97);border:1px solid var(--line);border-bottom:0;
+        border-radius:18px 18px 0 0;padding:12px 16px 14px;
+        box-shadow:0 -24px 70px rgba(0,0,0,.55);
+        transform:translateY(calc(100% + 14px));transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  #sheet.open .sheet-inner{transform:translateY(0)}
+  .sect{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+        margin:11px 0 2px;font-weight:700}
+  .sect:first-child{margin-top:2px}
+  .row{display:grid;grid-template-columns:92px 1fr 48px;align-items:center;gap:10px;padding:2px 0}
+  .row label{font-size:13px;color:#cfd8e0}
+  .row output{font-size:12px;color:var(--acc);text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#2a333c}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;
+      border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px rgba(231,196,106,.16)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#2a333c}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--acc)}
+  select{width:100%;background:#10151a;color:var(--txt);border:1px solid var(--line);
+         border-radius:9px;padding:7px 9px;font-size:13px;font-family:inherit}
+  @media (min-width:900px){
+    #sheet{left:auto;right:16px;bottom:calc(var(--barh,86px) + 12px);display:block}
+    .sheet-inner{width:322px;max-height:calc(100vh - var(--barh,86px) - 96px);
+          border-radius:16px;border-bottom:1px solid var(--line);
+          transform:translateX(calc(100% + 28px))}
+    #sheet.open .sheet-inner{transform:translateX(0)}
+  }
+  @media print{ body{overflow:visible;background:#fff} header,#hint,.bar,#sheet{display:none}
                 #stage{position:static} canvas{box-shadow:none;border-radius:0} }
 </style>
 </head>
@@ -70,10 +102,11 @@
 
 <div id="stage"><canvas id="c" width="900" height="900"></canvas></div>
 
-<div id="hint">Trascina per cambiare · due dita per la simmetria</div>
+<div id="hint">Trascina: bande e settori · <b>Regola</b> per i parametri</div>
 
 <div class="bar">
   <button class="main" id="bNew">Nuovo</button>
+  <button id="bKnobs">Regola</button>
   <button id="bStyle">Da colorare</button>
   <button id="bForm">Astratto</button>
   <div class="sep"></div>
@@ -81,6 +114,8 @@
   <button id="bPrint">Stampa</button>
   <button id="bLink">Link</button>
 </div>
+
+<div id="sheet"><div class="sheet-inner" id="sheetInner"></div></div>
 
 <script>
 "use strict";
@@ -138,12 +173,40 @@ Object.keys(MOTIF_WEIGHTS).forEach((k) => {
 
 const state = {
   seed: (Math.random() * 1e9) | 0,
+  /* manopole del pannello */
   segments: 12,
-  density: 0.55,
+  bands: 4,
+  repeat: 1,
+  fill: 0.55,
+  mirror: 0.5,
+  lace: 0.3,
+  lattice: 0.26,
+  rays: 0.38,
+  frame: 0.8,
+  weight: 1,
+  style: "misto",
   palette: 0,
+  /* interruttori */
   lineart: false,
   form: "mandala"
 };
+
+const PALETTE_NAMES = [
+  "Notte", "Carta", "Terra", "Neon", "Rosa", "Giada", "Inchiostro",
+  "Crepuscolo", "Ardesia", "Salvia", "Rubino", "Atlantico", "Oro",
+  "Pastello", "Cobalto"
+];
+
+/* Stili: filtrano il mazzo dei motivi. */
+const MOTIF_STYLE = {
+  misto: null,
+  floreale: ["petal", "petalFill", "teardrop", "leaf", "lance", "crescent", "loop", "ringDot", "dot", "fan"],
+  geometrico: ["diamond", "tri", "triDown", "square", "hex", "star", "cross", "chevron", "arc", "ticks", "spike"],
+  minimal: ["dot", "dot2", "ringDot", "arc", "loop", "needle", "ticks", "chevron"],
+  tribale: ["chevron", "tri", "triDown", "diamond", "ticks", "spike", "cross", "needle", "feather"]
+};
+const STYLE_KEYS = ["misto", "floreale", "geometrico", "minimal", "tribale"];
+const STYLE_NAMES = ["Misto", "Floreale", "Geometrico", "Minimal", "Tribale"];
 
 /* ---------------------------------------------------------------- *
  * 3. Motivi: ogni strato del mandala è un motivo ripetuto
@@ -621,11 +684,26 @@ function drawMandala(ctx, W, H, opts) {
   const nInk = lineart ? 1 : 2 + Math.floor(rng() * Math.max(1, base.length - 1));
   const inks = base.slice(0, Math.max(1, Math.min(nInk, base.length)));
 
+  /* manopole: se assenti si torna ai valori di default */
+  const kn = (v, d) => (v == null ? d : v);
+  const pFill = kn(opts.fill, 0.55);
+  const pMirror = kn(opts.mirror, 0.5);
+  const pLace = kn(opts.lace, 0.3);
+  const pLattice = kn(opts.lattice, 0.26);
+  const pRays = kn(opts.rays, 0.38);
+  const pFrame = kn(opts.frame, 0.8);
+  const repeat = Math.max(0.4, kn(opts.repeat, 1));
+  const weight = Math.max(0.4, kn(opts.weight, 1));
+
   const scale = W / 900;
   const R = Math.min(W, H) * 0.46;
-  const seg = Math.max(4, Math.min(36, Math.round(opts.segments || 12)));
-  const density = opts.density == null ? 0.6 : Math.max(0, Math.min(1, opts.density));
-  const lw = lineart ? Math.max(2, 2.2 * scale) : Math.max(0.95, 1.5 * scale);
+  const seg = Math.max(3, Math.min(36, Math.round(opts.segments || 12)));
+  const nB = Math.max(1, Math.min(8, Math.round(kn(opts.bands, 4))));
+  const lw = (lineart ? Math.max(2, 2.2 * scale) : Math.max(0.95, 1.5 * scale)) * weight;
+
+  const styleSet = MOTIF_STYLE[opts.style];
+  const pool = styleSet ? MOTIF_POOL.filter((k) => styleSet.indexOf(k) >= 0) : MOTIF_POOL;
+  const motifPool = pool.length ? pool : MOTIF_POOL;
 
   ctx.save();
   ctx.fillStyle = bg;
@@ -639,7 +717,7 @@ function drawMandala(ctx, W, H, opts) {
   const ink0 = inks[0];
 
   /* raggi di fondo: danno struttura senza appesantire */
-  if (chance(rng, 0.38)) {
+  if (chance(rng, pRays)) {
     const nn = Math.min(seg * (chance(rng, 0.5) ? 1 : 2), 72);
     ctx.globalAlpha = 0.16;
     ctx.strokeStyle = ink0;
@@ -655,7 +733,6 @@ function drawMandala(ctx, W, H, opts) {
   }
 
   /* bande: ritmo irregolare, ruoli diversi */
-  const nB = 2 + Math.round(density * 5);
   const rhythm = [];
   let sum = 0;
   for (let i = 0; i < nB; i++) {
@@ -729,13 +806,14 @@ function drawMandala(ctx, W, H, opts) {
     if (!cands.length) cands.push(Math.max(3, seg));
     /* vicino al centro servono meno ripetizioni, altrimenti si accavallano */
     const lim = b.r0 < R * 0.2 ? 16 : b.r0 < R * 0.32 ? 26 : 64;
-    const okCands = cands.filter((v) => v <= lim);
+    const okCands = cands.map((v) => Math.max(3, Math.min(96, Math.round(v * repeat))))
+      .filter((v) => v <= lim);
     const n = pick(rng, okCands.length ? okCands : [Math.min(seg, lim)]);
-    const type = pick(rng, MOTIF_POOL);
+    const type = pick(rng, motifPool);
     const spread = rnd(rng, 0.36, 0.62);
     const w = (Math.PI * 2 * b.r0 / n) * spread;
-    const fill = !lineart && chance(rng, 0.55);
-    const mirror = chance(rng, 0.5);
+    const fill = !lineart && chance(rng, pFill);
+    const mirror = chance(rng, pMirror);
     const twoInk = inks.length > 1 && chance(rng, 0.3);
     const stagger = chance(rng, 0.35) ? Math.PI / n : 0;
     const hh = b.h * rnd(rng, 0.88, 1.04);
@@ -766,7 +844,7 @@ function drawMandala(ctx, W, H, opts) {
   });
 
   /* merletto: corone di cerchi sovrapposti */
-  if (seg >= 6 && chance(rng, 0.3)) {
+  if (seg >= 6 && chance(rng, pLace)) {
     const n = seg;
     const rc = R * rnd(rng, 0.3, 0.55);
     const rho = R * rnd(rng, 0.12, 0.24);
@@ -783,7 +861,7 @@ function drawMandala(ctx, W, H, opts) {
   }
 
   /* intreccio stellato */
-  if (chance(rng, 0.26)) {
+  if (chance(rng, pLattice)) {
     const n = seg;
     const kStar = 2 + Math.floor(rng() * Math.max(1, Math.floor(n / 2) - 1));
     const rs = R * rnd(rng, 0.35, 0.92);
@@ -796,7 +874,9 @@ function drawMandala(ctx, W, H, opts) {
   }
 
   drawMedallion(ctx, rCore, inks, lw, rng, lineart);
-  drawFrame(ctx, rEdge * rnd(rng, 1.0, 1.03), seg, inks, lw, rng, lineart);
+  if (chance(rng, pFrame)) {
+    drawFrame(ctx, rEdge * rnd(rng, 1.0, 1.03), seg, inks, lw, rng, lineart);
+  }
 
   ctx.restore();
 }
@@ -872,10 +952,18 @@ const ctx = cv.getContext("2d");
 let cssSize = 900;
 
 function fit() {
-  const pad = 24;
-  const availW = window.innerWidth - pad * 2;
-  const availH = window.innerHeight - 170;
-  cssSize = Math.max(240, Math.floor(Math.min(availW, availH, 900)));
+  const pad = 20;
+  const barH = barEl.offsetHeight;
+  document.documentElement.style.setProperty("--barh", barH + "px");
+  const wide = window.innerWidth >= 900;
+  const sheetH = sheetOpen ? sheetInner.offsetHeight : 0;
+  const headH = 48;
+  const padBottom = sheetOpen && !wide ? barH + sheetH + 6 : barH;
+  const padRight = sheetOpen && wide ? 340 : 0;
+  stageEl.style.padding = headH + "px " + padRight + "px " + padBottom + "px 0px";
+  const availW = window.innerWidth - pad * 2 - padRight;
+  const availH = window.innerHeight - headH - padBottom - 8;
+  cssSize = Math.max(160, Math.floor(Math.min(availW, availH, 900)));
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   cv.width = Math.round(cssSize * dpr);
   cv.height = Math.round(cssSize * dpr);
@@ -893,7 +981,118 @@ function draw() {
 }
 
 /* ---------------------------------------------------------------- *
- * 6. Interazione: trascina = più dettagli, due dita = simmetria
+ * 6. Pannello parametri: slider e select, tutto in tempo reale
+ * ---------------------------------------------------------------- */
+const sheet = document.getElementById("sheet");
+const sheetInner = document.getElementById("sheetInner");
+const bKnobs = document.getElementById("bKnobs");
+const barEl = document.querySelector(".bar");
+const stageEl = document.getElementById("stage");
+let sheetOpen = false;
+const knobUI = {};
+
+const KNOB_SPEC = [
+  { k: "segments", label: "Settori", min: 3, max: 36, step: 1, dp: 0, sec: "Struttura" },
+  { k: "bands", label: "Bande", min: 1, max: 8, step: 1, dp: 0 },
+  { k: "repeat", label: "Ripetizioni", min: 0.5, max: 2.5, step: 0.1, dp: 1 },
+  { k: "fill", label: "Pieni", min: 0, max: 1, step: 0.05, pct: true, sec: "Disegno" },
+  { k: "mirror", label: "Specchio", min: 0, max: 1, step: 0.05, pct: true },
+  { k: "lace", label: "Merletto", min: 0, max: 1, step: 0.05, pct: true },
+  { k: "lattice", label: "Intreccio", min: 0, max: 1, step: 0.05, pct: true },
+  { k: "rays", label: "Raggi", min: 0, max: 1, step: 0.05, pct: true },
+  { k: "frame", label: "Cornice", min: 0, max: 1, step: 0.05, pct: true },
+  { k: "weight", label: "Tratto", min: 0.6, max: 2, step: 0.1, dp: 1 },
+  { k: "style", label: "Motivi", type: "select", sec: "Colori e motivi" },
+  { k: "palette", label: "Palette", type: "select" }
+];
+
+function buildPanel() {
+  let lastSec = null;
+  KNOB_SPEC.forEach((spec) => {
+    if (spec.sec && spec.sec !== lastSec) {
+      lastSec = spec.sec;
+      const h = document.createElement("div");
+      h.className = "sect";
+      h.textContent = spec.sec;
+      sheetInner.appendChild(h);
+    }
+    const row = document.createElement("div");
+    row.className = "row";
+    const lab = document.createElement("label");
+    lab.textContent = spec.label;
+    lab.htmlFor = "k_" + spec.k;
+    row.appendChild(lab);
+
+    if (spec.type === "select") {
+      const sel = document.createElement("select");
+      sel.id = "k_" + spec.k;
+      const names = spec.k === "palette" ? PALETTE_NAMES : STYLE_NAMES;
+      names.forEach((name, i) => {
+        const o = document.createElement("option");
+        o.value = spec.k === "palette" ? String(i) : STYLE_KEYS[i];
+        o.textContent = name;
+        sel.appendChild(o);
+      });
+      sel.value = spec.k === "palette" ? String(state.palette) : state.style;
+      sel.addEventListener("change", () => {
+        if (spec.k === "palette") state.palette = parseInt(sel.value, 10) || 0;
+        else state.style = sel.value;
+        draw();
+      });
+      row.appendChild(sel);
+      row.appendChild(document.createElement("span"));
+      sheetInner.appendChild(row);
+      knobUI[spec.k] = sel;
+      return;
+    }
+
+    const inp = document.createElement("input");
+    inp.type = "range";
+    inp.id = "k_" + spec.k;
+    inp.min = spec.min;
+    inp.max = spec.max;
+    inp.step = spec.step;
+    inp.value = state[spec.k];
+    const out = document.createElement("output");
+    const fmt = (v) => (spec.pct ? Math.round(v * 100) + "%" : v.toFixed(spec.dp));
+    out.textContent = fmt(parseFloat(inp.value));
+    inp.addEventListener("input", () => {
+      const v = parseFloat(inp.value);
+      state[spec.k] = v;
+      out.textContent = fmt(v);
+      draw();
+    });
+    row.appendChild(inp);
+    row.appendChild(out);
+    sheetInner.appendChild(row);
+    knobUI[spec.k] = { input: inp, out: out, fmt: fmt };
+  });
+}
+
+function syncKnobs() {
+  Object.keys(knobUI).forEach((k) => {
+    const el = knobUI[k];
+    if (el.tagName === "SELECT") {
+      el.value = k === "palette" ? String(state.palette) : state.style;
+      return;
+    }
+    el.input.value = state[k];
+    el.out.textContent = el.fmt(parseFloat(el.input.value));
+  });
+}
+
+function setSheet(open) {
+  sheetOpen = open;
+  sheet.classList.toggle("open", open);
+  sheetInner.style.transform = open ? "" : "translateY(calc(100% + 16px))";
+  if (open) hint.style.opacity = 0;
+  bKnobs.classList.toggle("on", open);
+  fit();
+}
+bKnobs.onclick = () => setSheet(!sheetOpen);
+
+/* ---------------------------------------------------------------- *
+ * 7. Interazione: trascina = bande e settori, pizzica = simmetria
  * ---------------------------------------------------------------- */
 const hint = document.getElementById("hint");
 let dragging = false, lastX = 0, lastY = 0, pinchStart = 0, pinchSeg = 0;
@@ -919,7 +1118,8 @@ function touchMove(e) {
     e.preventDefault();
     const d = dist(e.touches);
     const ratio = d / (pinchStart || d);
-    state.segments = Math.max(4, Math.min(36, Math.round(pinchSeg * ratio)));
+    state.segments = Math.max(3, Math.min(36, Math.round(pinchSeg * ratio)));
+    syncKnobs();
     draw();
     return;
   }
@@ -928,10 +1128,11 @@ function touchMove(e) {
   const x = e.touches[0].clientX, y = e.touches[0].clientY;
   const dx = x - lastX, dy = y - lastY;
   lastX = x; lastY = y;
-  state.density = Math.max(0, Math.min(1, state.density + dx / 900));
+  state.bands = Math.max(1, Math.min(8, Math.round(state.bands + dx / 90)));
   if (Math.abs(dy) > 1) {
-    state.segments = Math.max(4, Math.min(36, Math.round(state.segments - dy / 12)));
+    state.segments = Math.max(3, Math.min(36, Math.round(state.segments - dy / 12)));
   }
+  syncKnobs();
   draw();
 }
 
@@ -948,8 +1149,9 @@ window.addEventListener("mousemove", (e) => {
   if (!dragging) return;
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
-  state.density = Math.max(0, Math.min(1, state.density + dx / 900));
-  if (Math.abs(dy) > 1) state.segments = Math.max(4, Math.min(36, Math.round(state.segments - dy / 12)));
+  state.bands = Math.max(1, Math.min(8, Math.round(state.bands + dx / 90)));
+  if (Math.abs(dy) > 1) state.segments = Math.max(3, Math.min(36, Math.round(state.segments - dy / 12)));
+  syncKnobs();
   draw();
 });
 window.addEventListener("mouseup", () => { dragging = false; });
@@ -972,10 +1174,22 @@ function refreshLabels() {
 }
 
 bNew.onclick = () => {
-  state.seed = (Math.random() * 1e9) | 0;
-  state.segments = Math.round(rnd(Math.random, 5, 26));
-  state.density = rnd(Math.random, 0.25, 0.95);
-  state.palette = Math.floor(Math.random() * PALETTES.length);
+  const R = Math.random;
+  const q = (v) => Math.round(v * 20) / 20;
+  state.seed = (R() * 1e9) | 0;
+  state.segments = Math.round(rnd(R, 5, 26));
+  state.bands = Math.round(rnd(R, 2, 8));
+  state.repeat = Math.round(rnd(R, 0.7, 1.9) * 10) / 10;
+  state.fill = q(rnd(R, 0.15, 0.95));
+  state.mirror = q(rnd(R, 0, 1));
+  state.lace = q(rnd(R, 0, 0.6));
+  state.lattice = q(rnd(R, 0, 0.5));
+  state.rays = q(rnd(R, 0, 0.6));
+  state.frame = q(rnd(R, 0.25, 1));
+  state.weight = Math.round(rnd(R, 0.8, 1.5) * 10) / 10;
+  state.style = pick(R, STYLE_KEYS);
+  state.palette = Math.floor(R() * PALETTES.length);
+  syncKnobs();
   draw();
 };
 
@@ -1022,12 +1236,24 @@ bPrint.onclick = () => {
 
 bLink.onclick = async () => {
   const u = new URL(location.href);
-  u.searchParams.set("s", String(state.seed));
-  u.searchParams.set("n", String(state.segments));
-  u.searchParams.set("d", state.density.toFixed(2));
-  u.searchParams.set("p", String(state.palette));
-  u.searchParams.set("f", state.form);
-  if (state.lineart) u.searchParams.set("l", "1");
+  const q = u.searchParams;
+  q.set("s", String(state.seed));
+  q.set("n", String(state.segments));
+  q.set("b", String(state.bands));
+  q.set("r", String(state.repeat));
+  q.set("fi", state.fill.toFixed(2));
+  q.set("mi", state.mirror.toFixed(2));
+  q.set("la", state.lace.toFixed(2));
+  q.set("li", state.lattice.toFixed(2));
+  q.set("ry", state.rays.toFixed(2));
+  q.set("fr", state.frame.toFixed(2));
+  q.set("w", String(state.weight));
+  q.set("st", state.style);
+  q.set("p", String(state.palette));
+  q.set("f", state.form);
+  q.delete("d");
+  q.delete("panel");
+  if (state.lineart) q.set("l", "1"); else q.delete("l");
   try {
     await navigator.clipboard.writeText(u.toString());
     bLink.textContent = "Copiato";
@@ -1042,20 +1268,38 @@ bLink.onclick = async () => {
  * ---------------------------------------------------------------- */
 (function init() {
   const q = new URLSearchParams(location.search);
+  const num = (key, def, lo, hi) => {
+    if (!q.has(key)) return def;
+    const v = parseFloat(q.get(key));
+    return isNaN(v) ? def : Math.max(lo, Math.min(hi, v));
+  };
   if (q.has("s")) {
     state.seed = parseInt(q.get("s"), 10) || state.seed;
-    if (q.has("n")) state.segments = Math.max(4, Math.min(36, parseInt(q.get("n"), 10) || 12));
-    if (q.has("d")) state.density = Math.max(0, Math.min(1, parseFloat(q.get("d")) || 0.55));
-    if (q.has("p")) state.palette = Math.max(0, Math.min(PALETTES.length - 1, parseInt(q.get("p"), 10) || 0));
+    state.segments = Math.round(num("n", 12, 3, 36));
+    state.bands = Math.round(num("b", 4, 1, 8));
+    state.repeat = num("r", 1, 0.5, 2.5);
+    state.fill = num("fi", 0.55, 0, 1);
+    state.mirror = num("mi", 0.5, 0, 1);
+    state.lace = num("la", 0.3, 0, 1);
+    state.lattice = num("li", 0.26, 0, 1);
+    state.rays = num("ry", 0.38, 0, 1);
+    state.frame = num("fr", 0.8, 0, 1);
+    state.weight = num("w", 1, 0.6, 2);
+    if (STYLE_KEYS.indexOf(q.get("st")) >= 0) state.style = q.get("st");
+    state.palette = Math.round(num("p", 0, 0, PALETTES.length - 1));
     if (q.get("f") === "abstract") state.form = "abstract";
     if (q.get("l") === "1") state.lineart = true;
   } else {
     state.segments = Math.round(rnd(Math.random, 6, 24));
-    state.density = rnd(Math.random, 0.3, 0.9);
+    state.bands = Math.round(rnd(Math.random, 2, 8));
     state.palette = Math.floor(Math.random() * PALETTES.length);
+    state.style = pick(Math.random, STYLE_KEYS);
   }
+  buildPanel();
+  syncKnobs();
   refreshLabels();
   fit();
+  if (q.get("panel") === "1") setSheet(true);
   setTimeout(() => { hint.style.opacity = 0; }, 6000);
 })();
 
@@ -1068,11 +1312,14 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   });
 }
 window.addEventListener("keydown", (e) => {
+  if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
   if (e.key === " " || e.key === "n") { e.preventDefault(); bNew.onclick(); }
   if (e.key === "l") bStyle.onclick();
   if (e.key === "a") bForm.onclick();
   if (e.key === "s") bPng.onclick();
   if (e.key === "p") bPrint.onclick();
+  if (e.key === "r") setSheet(!sheetOpen);
+  if (e.key === "Escape" && sheetOpen) setSheet(false);
 });
 </script>
 </body>

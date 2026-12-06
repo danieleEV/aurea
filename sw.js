@@ -1,6 +1,6 @@
 /* Cache-first: l'app funziona anche senza rete.
    Cambia VERSION quando aggiorni index.html, altrimenti resta la copia vecchia. */
-const VERSION = "aurea-v4";
+const VERSION = "aurea-v5";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
                 "./icon-192.png", "./icon-512.png"];
 

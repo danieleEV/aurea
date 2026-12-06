@@ -10,7 +10,13 @@ Nessuna dipendenza, nessuna build: è un singolo file HTML.
   <img src="docs/screenshot-desktop.png" alt="Aurea su desktop" width="720">
 </p>
 <p align="center">
-  <img src="docs/screenshot-mobile.png" alt="Aurea su telefono" width="320">
+  <img src="docs/screenshot-mobile.png" alt="Aurea su telefono" width="300">
+</p>
+
+Pannello **Regola**: ogni manopola aggiorna il disegno in tempo reale, e il link che copi lo riproduce identico.
+
+<p align="center">
+  <img src="docs/screenshot-panel.png" alt="Pannello dei parametri" width="720">
 </p>
 
 ## Cosa fa
@@ -21,7 +27,8 @@ Nessuna dipendenza, nessuna build: è un singolo file HTML.
 - **Trascina** con il dito/mouse per cambiare la simmetria (due dita sul touch)
 - **PNG** — esporta il disegno in alta risoluzione
 - **Stampa** — apre il dialogo di stampa (anche "Salva come PDF")
-- **Link** — URL condivisibile che riapre esattamente lo stesso disegno (seme e stile nell'hash)
+- **Regola** — pannello di parametri: settori, bande, ripetizioni, pieni, specchio, merletto, intreccio, raggi, cornice, tratto, stile dei motivi e palette
+- **Link** — URL condivisibile che riapre esattamente lo stesso disegno (seme e parametri nell'URL)
 - Installabile come app, con service worker per l'uso offline
 
 Tutto avviene in locale: nessun server, nessun dato inviato, nessun tracciamento.
