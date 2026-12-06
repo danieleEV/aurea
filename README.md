@@ -4,6 +4,15 @@ Generatore di **mandala** e forme astratte nel browser: un clic e ottieni un dis
 
 Nessuna dipendenza, nessuna build: è un singolo file HTML.
 
+**[Apri Aurea →](https://danieleev.github.io/aurea/)**
+
+<p align="center">
+  <img src="docs/screenshot-desktop.png" alt="Aurea su desktop" width="720">
+</p>
+<p align="center">
+  <img src="docs/screenshot-mobile.png" alt="Aurea su telefono" width="320">
+</p>
+
 ## Cosa fa
 
 - **Nuovo** — genera un mandala casuale con un nuovo seme
@@ -35,6 +44,7 @@ index.html               app completa (canvas, UI, export)
 manifest.webmanifest     metadati PWA
 sw.js                    service worker per l'offline
 icon-*.png               icone 192/512 e maskable
+docs/                    screenshot per il README
 ```
 
 ## Licenza
