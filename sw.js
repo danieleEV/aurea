@@ -1,6 +1,7 @@
-/* Cache-first: l'app funziona anche senza rete.
-   Cambia VERSION quando aggiorni index.html, altrimenti resta la copia vecchia. */
-const VERSION = "aurea-v5";
+/* Aurea — service worker.
+   Pagina (navigazioni): rete prima, cache solo come riserva → gli aggiornamenti
+   arrivano subito. Risorse statiche: cache-first per l'uso offline. */
+const VERSION = "aurea-v6";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
                 "./icon-192.png", "./icon-512.png"];
 
@@ -19,6 +20,21 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+
+  /* la pagina va sempre cercata in rete, così un aggiornamento si vede subito */
+  if (req.mode === "navigate") {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put("./index.html", copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match("./index.html").then((r) => r || caches.match("./")))
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(req).then((hit) =>
       hit ||
