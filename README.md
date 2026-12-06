@@ -1,0 +1,42 @@
+# Aurea
+
+Generatore di **mandala** e forme astratte nel browser: un clic e ottieni un disegno unico, con simmetria regolabile al tocco. Funziona offline ed è installabile come app (PWA) su telefono e desktop.
+
+Nessuna dipendenza, nessuna build: è un singolo file HTML.
+
+## Cosa fa
+
+- **Nuovo** — genera un mandala casuale con un nuovo seme
+- **Da colorare** — versione solo contorno, pensata per la stampa e le matite
+- **Astratto** — composizioni geometriche non radiali
+- **Trascina** con il dito/mouse per cambiare la simmetria (due dita sul touch)
+- **PNG** — esporta il disegno in alta risoluzione
+- **Stampa** — apre il dialogo di stampa (anche "Salva come PDF")
+- **Link** — URL condivisibile che riapre esattamente lo stesso disegno (seme e stile nell'hash)
+- Installabile come app, con service worker per l'uso offline
+
+Tutto avviene in locale: nessun server, nessun dato inviato, nessun tracciamento.
+
+## Uso
+
+Apri `index.html` nel browser. In alternativa servilo con un qualsiasi server statico:
+
+```bash
+python3 -m http.server 8000
+# poi visita http://localhost:8000
+```
+
+Per installarlo come app serve HTTPS (o `localhost`): il service worker non si registra su `file://`.
+
+## File
+
+```
+index.html               app completa (canvas, UI, export)
+manifest.webmanifest     metadati PWA
+sw.js                    service worker per l'offline
+icon-*.png               icone 192/512 e maskable
+```
+
+## Licenza
+
+MIT — vedi [LICENSE](LICENSE).
