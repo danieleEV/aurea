@@ -21,13 +21,13 @@ Pannello **Regola**: ogni manopola aggiorna il disegno in tempo reale, e il link
 
 ## Cosa fa
 
-- **Nuovo** — genera un mandala casuale con un nuovo seme
+- **Genera casuale** — un disegno nuovo, con seme e parametri tutti diversi (anche `Spazio`/`N`)
 - **Da colorare** — versione solo contorno, pensata per la stampa e le matite
-- **Astratto** — composizioni geometriche non radiali
+- **Forma → Astratto** (nel pannello) — composizioni geometriche non radiali
 - **Trascina** con il dito/mouse per cambiare la simmetria (due dita sul touch)
 - **PNG** — esporta il disegno in alta risoluzione
 - **Stampa** — apre il dialogo di stampa (anche "Salva come PDF")
-- **Regola** — pannello di parametri: settori, bande, ripetizioni, pieni, specchio, merletto, intreccio, raggi, cornice, tratto, stile dei motivi e palette
+- **⚙︎ Parametri** — pannello con: settori, bande, ripetizioni, pieni, specchio, merletto, intreccio, raggi, cornice, tratto, stile dei motivi e palette
 - **Link** — URL condivisibile che riapre esattamente lo stesso disegno (seme e parametri nell'URL)
 - Installabile come app, con service worker per l'uso offline
 
