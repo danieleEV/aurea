@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aurea">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Aurea — mandala e forme astratte con un clic</title>
+<meta name="description" content="Genera mandala unici e composizioni astratte con un clic. Stampa in PDF o salva in PNG. Gratis, anche sul telefono, anche offline.">
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#14181d; --line:#242c34; --txt:#eef2f5;
+    --dim:#8b98a4; --acc:#e7c46a; --acc2:#7aa2ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--txt);overflow:hidden;
+       font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  #stage{position:fixed;inset:0;display:grid;place-items:center;touch-action:none}
+  canvas{display:block;max-width:100%;max-height:100%;
+         box-shadow:0 20px 60px rgba(0,0,0,.55);border-radius:10px;background:#fff}
+  header{position:fixed;top:0;left:0;right:0;padding:14px 18px;display:flex;
+         align-items:center;gap:9px;pointer-events:none;z-index:3}
+  .dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+  .brand{font-weight:700;letter-spacing:-.02em;font-size:15px}
+  .brand small{color:var(--dim);font-weight:400;letter-spacing:0}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:104px;
+        color:var(--dim);font-size:12px;text-align:center;z-index:3;
+        transition:opacity .4s;pointer-events:none;max-width:88vw}
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));
+       display:flex;gap:8px;justify-content:center;flex-wrap:wrap;z-index:4;
+       background:linear-gradient(to top,rgba(11,13,16,.96) 60%,rgba(11,13,16,0))}
+  button{border:1px solid var(--line);background:var(--panel);color:var(--txt);
+         padding:11px 15px;border-radius:12px;font-size:14px;font-weight:600;
+         cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:7px}
+  button:hover{border-color:#39434d;transform:translateY(-1px)}
+  button:active{transform:translateY(0)}
+  button.main{background:var(--acc);border-color:var(--acc);color:#171208}
+  button.on{border-color:var(--acc2);color:var(--acc2)}
+  .sep{width:1px;background:var(--line);margin:2px 4px}
+  @media (max-width:430px){ button{padding:10px 12px;font-size:13px} .sep{display:none} }
+  @media print{ body{overflow:visible;background:#fff} header,#hint,.bar{display:none}
+                #stage{position:static} canvas{box-shadow:none;border-radius:0} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="dot"></div>
+  <div class="brand">Aurea <small>· mandala, un clic</small></div>
+</header>
+
+<div id="stage"><canvas id="c" width="900" height="900"></canvas></div>
+
+<div id="hint">Trascina per cambiare · due dita per la simmetria</div>
+
+<div class="bar">
+  <button class="main" id="bNew">Nuovo</button>
+  <button id="bStyle">Da colorare</button>
+  <button id="bForm">Astratto</button>
+  <div class="sep"></div>
+  <button id="bPng">PNG</button>
+  <button id="bPrint">Stampa</button>
+  <button id="bLink">Link</button>
+</div>
+
+<script>
+"use strict";
+
+/* ---------------------------------------------------------------- *
+ * 1. Caso deterministico: lo stesso seme produce lo stesso disegno,
+ *    così un mandala si può condividere con un link.
+ * ---------------------------------------------------------------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rnd = (rng, a, b) => a + rng() * (b - a);
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+
+/* ---------------------------------------------------------------- *
+ * 2. Palette: poche, scelte a mano. Colori casuali = disegni brutti.
+ * ---------------------------------------------------------------- */
+const PALETTES = [
+  { bg: "#0e1b2a", fg: "#f2e9d8", inks: ["#f2e9d8", "#e7c46a", "#7aa2ff", "#e2705f"] },
+  { bg: "#faf6ee", fg: "#1b1b1b", inks: ["#1b1b1b", "#c8553d", "#588b8b", "#f28f3b"] },
+  { bg: "#12100e", fg: "#f5f1e8", inks: ["#f5f1e8", "#d4a373", "#a3b18a", "#bc6c25"] },
+  { bg: "#0f0f17", fg: "#efe6ff", inks: ["#efe6ff", "#b28dff", "#6ee7c8", "#ffd166"] },
+  { bg: "#fdf1f2", fg: "#2b1b23", inks: ["#2b1b23", "#c94f7c", "#5b8e7d", "#e0a458"] },
+  { bg: "#0b1a17", fg: "#e8f5f0", inks: ["#e8f5f0", "#57cc99", "#f2c14e", "#80ed99"] },
+  { bg: "#f7f3ea", fg: "#1f2933", inks: ["#1f2933", "#3e5c76", "#9c6644", "#b8860b"] }
+];
+
+const state = {
+  seed: (Math.random() * 1e9) | 0,
+  segments: 12,
+  density: 0.55,
+  palette: 0,
+  lineart: false,
+  form: "mandala"
+};
+
+/* ---------------------------------------------------------------- *
+ * 3. Motivi: ogni strato del mandala è un motivo ripetuto
+ *    per rotazione (e specchiato, per la simmetria floreale).
+ * ---------------------------------------------------------------- */
+const BAND_TYPES = ["teardrop", "petal", "dot", "spike", "triangle", "scallop", "diamond", "leaf"];
+
+/* Un motivo, disegnato una volta sola e poi replicato per rotazione.
+   Il sistema locale ha l'origine sul cerchio interno della banda e cresce
+   verso l'esterno (y negativa). */
+function drawBand(ctx, type, r0, h, w, ink, lw, lineart) {
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = lw;
+
+  ctx.save();
+  ctx.translate(0, -r0);
+
+  switch (type) {
+    case "teardrop": {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(w, -h * 0.55, 0, -h);
+      ctx.quadraticCurveTo(-w, -h * 0.55, 0, 0);
+      if (lineart) ctx.stroke(); else ctx.fill();
+      break;
+    }
+    case "petal": {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(w * 0.95, -h * 0.5, 0, -h);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-w * 0.95, -h * 0.5, 0, -h);
+      ctx.stroke();
+      break;
+    }
+    case "dot": {
+      const r = Math.max(1.2, Math.min(w * 0.85, h * 0.32));
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.85, r, 0, Math.PI * 2);
+      if (lineart) ctx.stroke(); else ctx.fill();
+      break;
+    }
+    case "spike": {
+      ctx.lineWidth = lw * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -h);
+      ctx.stroke();
+      if (!lineart) {
+        ctx.beginPath();
+        ctx.arc(0, -h, Math.max(1, lw * 1.7), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "triangle": {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, -h);
+      ctx.closePath();
+      if (lineart) ctx.stroke(); else ctx.fill();
+      break;
+    }
+    case "scallop": {
+      ctx.beginPath();
+      ctx.moveTo(-w, 0);
+      ctx.quadraticCurveTo(0, -h * 1.18, w, 0);
+      ctx.stroke();
+      break;
+    }
+    case "diamond": {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, -h * 0.5);
+      ctx.lineTo(0, -h);
+      ctx.lineTo(-w, -h * 0.5);
+      ctx.closePath();
+      if (lineart) {
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.92;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      break;
+    }
+    case "leaf": {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(w, -h * 0.35, w * 0.55, -h * 0.85, 0, -h);
+      ctx.bezierCurveTo(-w * 0.55, -h * 0.85, -w, -h * 0.35, 0, 0);
+      ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+function drawMandala(ctx, W, H, opts) {
+  const { seed, segments, density, palette, lineart } = opts;
+  const rng = mulberry32(seed);
+  const p = PALETTES[palette] || PALETTES[0];
+  const bg = lineart ? "#ffffff" : p.bg;
+  const inks = lineart ? ["#111111"] : p.inks;
+
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const scale = W / 900;
+  const cx = W / 2, cy = H / 2;
+  const R = Math.min(W, H) * 0.46;
+  const seg = Math.max(4, Math.min(36, Math.round(segments)));
+  const ringCount = Math.max(4, Math.min(10, Math.round(4 + density * 6)));
+  const lw = lineart ? Math.max(2, 2.4 * scale) : Math.max(1, 1.5 * scale);
+
+  ctx.translate(cx, cy);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  /* bande radiali: prima si estraggono le altezze, poi si normalizzano
+     per riempire esattamente il raggio disponibile */
+  const rIn = R * 0.17, rOut = R * 0.97;
+  const raw = [];
+  let sum = 0;
+  for (let i = 0; i < ringCount; i++) {
+    const h = rnd(rng, 0.8, 1.25);
+    raw.push(h);
+    sum += h;
+  }
+  const k = (rOut - rIn) / sum;
+
+  const bands = [];
+  let r = rIn;
+  for (let i = 0; i < ringCount; i++) {
+    const h = raw[i] * k;
+    bands.push({ r0: r, h: h });
+    r += h;
+  }
+
+  /* cerchi guida */
+  if (!lineart) {
+    ctx.globalAlpha = 0.28;
+    for (let i = 0; i < bands.length; i += 2) {
+      ctx.beginPath();
+      ctx.arc(0, 0, bands[i].r0, 0, Math.PI * 2);
+      ctx.strokeStyle = inks[i % inks.length];
+      ctx.lineWidth = lw * 0.8;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  for (let i = 0; i < bands.length; i++) {
+    const b = bands[i];
+    const type = BAND_TYPES[Math.floor(rng() * BAND_TYPES.length)];
+    const ink = inks[i % inks.length];
+    const w = (Math.PI * 2 * b.r0 / seg) * rnd(rng, 0.34, 0.52);
+    const rot = i === 0 ? 0 : rnd(rng, 0, Math.PI * 2);
+
+    for (let s = 0; s < seg; s++) {
+      ctx.save();
+      ctx.rotate(rot + (Math.PI * 2 * s) / seg);
+      drawBand(ctx, type, b.r0, b.h, w, ink, lw, lineart);
+      ctx.restore();
+    }
+  }
+
+  /* centro */
+  const rc = R * 0.14;
+  ctx.beginPath();
+  ctx.arc(0, 0, rc, 0, Math.PI * 2);
+  ctx.strokeStyle = inks[0];
+  ctx.lineWidth = lw * 1.2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, rc * 0.45, 0, Math.PI * 2);
+  ctx.fillStyle = inks[1 % inks.length];
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------------- *
+ * 4. Forme astratte: composizioni in stile manifesto, un clic.
+ * ---------------------------------------------------------------- */
+function drawAbstract(ctx, W, H, opts) {
+  const { seed, density, palette, lineart } = opts;
+  const rng = mulberry32(seed);
+  const p = PALETTES[palette] || PALETTES[0];
+  const bg = lineart ? "#ffffff" : p.bg;
+
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const n = Math.round(3 + density * 6);
+  const shapes = ["circle", "rect", "tri", "arc", "bar"];
+
+  for (let i = 0; i < n; i++) {
+    const s = pick(rng, shapes);
+    const ink = lineart ? "#111111" : p.inks[Math.floor(rng() * p.inks.length)];
+    const filled = !lineart && rng() > 0.35;
+    const x = rnd(rng, 0.08, 0.92) * W;
+    const y = rnd(rng, 0.08, 0.92) * H;
+    const size = rnd(rng, 0.08, 0.42) * Math.min(W, H);
+    const rot = rnd(rng, 0, Math.PI);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = Math.max(2, W / 260);
+    ctx.globalAlpha = filled ? rnd(rng, 0.7, 1) : 1;
+
+    ctx.beginPath();
+    if (s === "circle") ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
+    else if (s === "rect") ctx.rect(-size / 2, -size / 2, size, size * rnd(rng, 0.3, 1));
+    else if (s === "tri") {
+      ctx.moveTo(0, -size / 2);
+      ctx.lineTo(size / 2, size / 2);
+      ctx.lineTo(-size / 2, size / 2);
+      ctx.closePath();
+    } else if (s === "arc") {
+      ctx.arc(0, 0, size / 2, 0, Math.PI * rnd(rng, 0.6, 1.6));
+    } else {
+      ctx.rect(-size / 2, -size / 12, size, size / 6);
+    }
+
+    if (filled) ctx.fill(); else ctx.stroke();
+    ctx.restore();
+  }
+
+  if (!lineart) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = p.inks[0];
+    ctx.lineWidth = Math.max(2, W / 400);
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------------- *
+ * 5. Disegno sul canvas, con densità retina
+ * ---------------------------------------------------------------- */
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+let cssSize = 900;
+
+function fit() {
+  const pad = 24;
+  const availW = window.innerWidth - pad * 2;
+  const availH = window.innerHeight - 170;
+  cssSize = Math.max(240, Math.floor(Math.min(availW, availH, 900)));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(cssSize * dpr);
+  cv.height = Math.round(cssSize * dpr);
+  cv.style.width = cssSize + "px";
+  cv.style.height = cssSize + "px";
+  draw();
+}
+
+function draw() {
+  const W = cv.width, H = cv.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const opts = { ...state };
+  if (state.form === "abstract") drawAbstract(ctx, W, H, opts);
+  else drawMandala(ctx, W, H, opts);
+}
+
+/* ---------------------------------------------------------------- *
+ * 6. Interazione: trascina = più dettagli, due dita = simmetria
+ * ---------------------------------------------------------------- */
+const hint = document.getElementById("hint");
+let dragging = false, lastX = 0, lastY = 0, pinchStart = 0, pinchSeg = 0;
+
+function touchStart(e) {
+  if (e.touches.length === 2) {
+    pinchStart = dist(e.touches);
+    pinchSeg = state.segments;
+    return;
+  }
+  dragging = true;
+  lastX = e.touches[0].clientX;
+  lastY = e.touches[0].clientY;
+  hint.style.opacity = 0;
+}
+
+function dist(t) {
+  return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+}
+
+function touchMove(e) {
+  if (e.touches.length === 2) {
+    e.preventDefault();
+    const d = dist(e.touches);
+    const ratio = d / (pinchStart || d);
+    state.segments = Math.max(4, Math.min(36, Math.round(pinchSeg * ratio)));
+    draw();
+    return;
+  }
+  if (!dragging) return;
+  e.preventDefault();
+  const x = e.touches[0].clientX, y = e.touches[0].clientY;
+  const dx = x - lastX, dy = y - lastY;
+  lastX = x; lastY = y;
+  state.density = Math.max(0, Math.min(1, state.density + dx / 900));
+  if (Math.abs(dy) > 1) {
+    state.segments = Math.max(4, Math.min(36, Math.round(state.segments - dy / 12)));
+  }
+  draw();
+}
+
+function touchEnd() { dragging = false; }
+
+cv.addEventListener("touchstart", touchStart, { passive: true });
+cv.addEventListener("touchmove", touchMove, { passive: false });
+cv.addEventListener("touchend", touchEnd);
+
+cv.addEventListener("mousedown", (e) => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY; hint.style.opacity = 0;
+});
+window.addEventListener("mousemove", (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  state.density = Math.max(0, Math.min(1, state.density + dx / 900));
+  if (Math.abs(dy) > 1) state.segments = Math.max(4, Math.min(36, Math.round(state.segments - dy / 12)));
+  draw();
+});
+window.addEventListener("mouseup", () => { dragging = false; });
+
+/* ---------------------------------------------------------------- *
+ * 7. Azioni
+ * ---------------------------------------------------------------- */
+const bNew = document.getElementById("bNew");
+const bStyle = document.getElementById("bStyle");
+const bForm = document.getElementById("bForm");
+const bPng = document.getElementById("bPng");
+const bPrint = document.getElementById("bPrint");
+const bLink = document.getElementById("bLink");
+
+function refreshLabels() {
+  bStyle.textContent = state.lineart ? "Colorato" : "Da colorare";
+  bStyle.classList.toggle("on", state.lineart);
+  bForm.textContent = state.form === "abstract" ? "Mandala" : "Astratto";
+  bForm.classList.toggle("on", state.form === "abstract");
+}
+
+bNew.onclick = () => {
+  state.seed = (Math.random() * 1e9) | 0;
+  state.segments = Math.round(rnd(Math.random, 6, 22));
+  state.density = rnd(Math.random, 0.35, 0.85);
+  state.palette = Math.floor(Math.random() * PALETTES.length);
+  draw();
+};
+
+bStyle.onclick = () => { state.lineart = !state.lineart; refreshLabels(); draw(); };
+bForm.onclick = () => {
+  state.form = state.form === "abstract" ? "mandala" : "abstract";
+  refreshLabels(); draw();
+};
+
+function renderExport(size) {
+  const off = document.createElement("canvas");
+  off.width = size; off.height = size;
+  const c2 = off.getContext("2d");
+  const opts = { ...state };
+  if (state.form === "abstract") drawAbstract(c2, size, size, opts);
+  else drawMandala(c2, size, size, opts);
+  return off;
+}
+
+bPng.onclick = () => {
+  const off = renderExport(2000);
+  off.toBlob((blob) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `aurea-${state.form}-${state.seed}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, "image/png");
+};
+
+bPrint.onclick = () => {
+  const off = renderExport(2400);
+  const url = off.toDataURL("image/png");
+  const w = window.open("", "_blank");
+  if (!w) { alert("Consenti le finestre pop-up per stampare."); return; }
+  w.document.write(
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Aurea</title>' +
+    '<style>@page{size:A4;margin:10mm}body{margin:0;display:grid;place-items:center}' +
+    'img{width:100%;max-height:277mm;object-fit:contain}</style></head><body>' +
+    '<img src="' + url + '" onload="window.print()"></body></html>'
+  );
+  w.document.close();
+};
+
+bLink.onclick = async () => {
+  const u = new URL(location.href);
+  u.searchParams.set("s", String(state.seed));
+  u.searchParams.set("n", String(state.segments));
+  u.searchParams.set("d", state.density.toFixed(2));
+  u.searchParams.set("p", String(state.palette));
+  u.searchParams.set("f", state.form);
+  if (state.lineart) u.searchParams.set("l", "1");
+  try {
+    await navigator.clipboard.writeText(u.toString());
+    bLink.textContent = "Copiato";
+    setTimeout(() => (bLink.textContent = "Link"), 1600);
+  } catch {
+    prompt("Copia il link:", u.toString());
+  }
+};
+
+/* ---------------------------------------------------------------- *
+ * 8. Avvio: legge i parametri dall'indirizzo per riprodurre un disegno
+ * ---------------------------------------------------------------- */
+(function init() {
+  const q = new URLSearchParams(location.search);
+  if (q.has("s")) {
+    state.seed = parseInt(q.get("s"), 10) || state.seed;
+    if (q.has("n")) state.segments = Math.max(4, Math.min(36, parseInt(q.get("n"), 10) || 12));
+    if (q.has("d")) state.density = Math.max(0, Math.min(1, parseFloat(q.get("d")) || 0.55));
+    if (q.has("p")) state.palette = Math.max(0, Math.min(PALETTES.length - 1, parseInt(q.get("p"), 10) || 0));
+    if (q.get("f") === "abstract") state.form = "abstract";
+    if (q.get("l") === "1") state.lineart = true;
+  } else {
+    state.segments = Math.round(rnd(Math.random, 8, 20));
+    state.density = rnd(Math.random, 0.45, 0.75);
+    state.palette = Math.floor(Math.random() * PALETTES.length);
+  }
+  refreshLabels();
+  fit();
+  setTimeout(() => { hint.style.opacity = 0; }, 6000);
+})();
+
+window.addEventListener("resize", fit);
+
+/* Installazione come app: service worker (funziona solo su https o localhost) */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key === " " || e.key === "n") { e.preventDefault(); bNew.onclick(); }
+  if (e.key === "l") bStyle.onclick();
+  if (e.key === "a") bForm.onclick();
+  if (e.key === "s") bPng.onclick();
+  if (e.key === "p") bPrint.onclick();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "Aurea — mandala e forme astratte",
+  "short_name": "Aurea",
+  "description": "Genera mandala unici e composizioni astratte con un clic. Stampa in PDF o salva in PNG.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "lang": "it",
+  "categories": ["art", "lifestyle", "utilities"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
